@@ -51,6 +51,22 @@ def main():
         page.uncheck("#bind")
         assert (graph() == (np.array(art.convert("L")) > 127)).all(), "pixels do not match the image"
 
+        # Artist style: three colours, solid shapes, an exact repeat, short floats
+        sketch = Image.new("RGB", (300, 300), "white")
+        pen = ImageDraw.Draw(sketch)
+        pen.ellipse((60, 60, 160, 160), outline="black", width=3)
+        pen.line((90, 110, 130, 110), fill="black", width=3)
+        page.set_input_files("#file", {"name": "leaf.png", "mimeType": "image/png", "buffer": png(sketch)})
+        page.wait_for_timeout(1500)
+        page.select_option("#ax", "2,1,0")
+        assert longest_float(graph()) <= 8, "artist style leaves a long float"
+        with page.expect_download() as d:
+            page.click("#two")
+        design = np.array(Image.open(d.value.path()))
+        assert design.shape == (300, 600) and set(np.unique(design)) == {0, 1, 2}, "wrong size or colours"
+        assert (design[:, :300] == design[:, 300:]).all(), "the repeat is not exact"
+        assert design[80, 110] == 1 and design[110, 110] == 2, "shape or accent is missing"
+
         page.click("#mS")
         assert longest_float(graph()) <= 8, "sketch mode leaves a long float"
 
