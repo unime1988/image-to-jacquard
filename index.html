@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Image to jacquard graph</title>
+<meta name="claude:search" content="A tool that turns a JPG or PNG into a black and white jacquard graph. A person drops an image, sets hooks and picks, reduces colours, gives each colour a weave, checks long floats and downloads a 1-bit BMP. It also reads pencil sketches, fills closed shapes and previews cloth colours. Original and graph sit side by side on a maroon and white page. Also called a jacquard converter, weave graph maker or textile CAD tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0910);--ink:light-dark(#2a0a14,#fbeef1);--soft:light-dark(#f8e9ec,#34121d);--line:light-dark(#d9b3bd,#6b3143);--silk:#7a1030;--zari:#f2c14e;--act:light-dark(#7a1030,#f2c14e);--onact:light-dark(#fff,#2a0a14);--bad:light-dark(#c4162a,#ff8d8d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Anek Latin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:20px max(16px,calc((100vw - 1240px)/2))}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0}h2{font-size:21px;line-height:1.2;margin:0 0 10px}p{margin:0;max-width:68ch}
+button,select,input[type=number]{font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:6px 12px}
+button{cursor:pointer;font-weight:600}button[aria-pressed=true],button.main{background:var(--act);color:var(--onact);border-color:var(--act)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--zari);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--silk);color:#fff}header .row{justify-content:space-between;gap:14px}
+#drop{border:2px dashed var(--zari);border-radius:8px;padding:12px 18px;cursor:pointer;color:#fff;font-weight:600;display:block}
+#drop.over{background:var(--zari);color:#2a0a14}#file{position:absolute;opacity:0;width:1px;height:1px}#drop:focus-within{outline:3px solid #fff}
+</style>
+<header class="band"><div class="row"><div><h1>Image to jacquard graph</h1><p>One pixel becomes one hook and one pick. Black means the warp is lifted.</p></div>
+<label id="drop"><input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/bmp">Drop a JPG or PNG here, or tap to choose</label></div></header>
+<style>
+#work{background:var(--soft);padding-block:14px}.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+figure{margin:0}figcaption{font-weight:600;padding-bottom:4px}canvas.v{width:100%;height:clamp(230px,48vw,520px);display:block;background:var(--bg);border:1px solid var(--line);border-radius:4px;cursor:grab}
+#yc input{width:44px;height:44px;padding:2px}#say{margin-top:10px;min-height:1.5em}@media(max-width:560px){.views{grid-template-columns:minmax(0,1fr)}canvas.v{height:270px}}
+</style>
+<main><section id="work" class="band"><div class="row">
+<button id="fit">Whole image</button><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="checks">See the checks</button><button id="cloth2" aria-pressed="false">Cloth colours</button><label class="c" id="yc" hidden>Warp <input type="color" id="cw" value="#6d0f2b"> Weft <input type="color" id="cf" value="#e3b23c"></label><button id="edit" aria-pressed="false">Edit points</button><button id="fa" aria-pressed="false" hidden>Fill or clear area</button><button id="undo" disabled>Undo</button></div>
+<div class="views"><figure><figcaption id="c1">Original</figcaption><canvas class="v" id="v1" aria-label="Original image"></canvas></figure><figure><figcaption id="c2">Jacquard graph</figcaption><canvas class="v" id="v2" aria-label="Black and white jacquard graph"></canvas></figure></div>
+<p id="say" role="status"></p></section>
+<style>
+#set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:8px 12px;align-items:center}.f input{width:100%}
+.k{display:grid;grid-template-columns:34px minmax(54px,auto) minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}.k i{height:34px;border-radius:4px;border:1px solid var(--line)}.k select{width:100%}
+.c{display:flex;gap:10px;align-items:center;min-height:44px}.c input{width:20px;height:20px;accent-color:var(--act)}input[type=range]{width:100%;min-height:44px;accent-color:var(--act)}
+#set p{margin-top:8px}#set .row{margin-bottom:10px}#dl{background:var(--silk);color:#fff}#dl .row{justify-content:space-between}#dl button{background:var(--zari);border-color:var(--zari);color:#2a0a14}
+</style>
+<section id="set" class="band">
+<div><h2>Size</h2><div class="f"><label for="w">Hooks (width)</label><input type="number" id="w" min="8" max="2400"><label for="h">Picks (height)</label><input type="number" id="h" min="8" max="2400"><label for="epi">Warp threads per inch</label><input type="number" id="epi" min="10" max="400" value="100"><label for="ppi">Weft threads per inch</label><input type="number" id="ppi" min="10" max="400" value="80"></div>
+<p id="cloth"></p><div class="row" style="margin-top:10px"><button id="exact">Use exact pixels</button><button id="shape">Keep shape on cloth</button><button id="r8">Round to weave repeat</button></div></div>
+<div><h2>Conversion</h2><div class="row"><button id="mW" aria-pressed="true">Weave graph</button><button id="mS" aria-pressed="false">Line sketch</button><button id="mB" aria-pressed="false">Plain black and white</button></div>
+<div id="weave"><div id="cz"><label for="n">Colours: <b id="nn"></b></label><input type="range" id="n" min="2" max="8" value="3"></div><div id="sk" hidden><label for="style">Style</label><select id="style" style="width:100%;margin-bottom:8px"><option value="fill">Filled shapes with outlines</option><option value="zari">Zari look: bright motif, dark ground</option><option value="lines">Lines only</option></select><label for="ls">Faint lines picked up: <b id="lt"></b></label><input type="range" id="ls" min="1" max="20" value="11"><div class="f"><label for="th">Extra line thickness (threads)</label><input type="number" id="th" min="0" max="3" value="0"><label for="gap">Bridge breaks in lines (threads)</label><input type="number" id="gap" min="0" max="6" value="2"></div></div><label class="c"><input type="checkbox" id="clean" checked>Remove stray pixels</label><div id="ks"></div></div>
+<div id="bw" hidden><label for="t">Dark cut-off: <b id="tt"></b></label><input type="range" id="t" min="1" max="254" value="128"><button id="auto">Set automatically</button><label class="c"><input type="checkbox" id="inv">Swap black and white</label></div></div>
+<div><h2>Float check</h2><div class="f"><label for="mf">Longest float allowed (threads)</label><input type="number" id="mf" min="2" max="60" value="8"></div><label class="c"><input type="checkbox" id="bind">Bind long floats automatically</label><label class="c"><input type="checkbox" id="mark" checked>Show long floats in red</label><p id="fl"></p></div>
+</section>
+<section id="dl" class="band"><div class="row"><div><h2>Download for the loom</h2><p id="dn"></p></div><div class="row"><button id="one" hidden>Download BMP only</button><button id="save">Download BMP pack</button></div></div></section></main>
+<script>{
+const $=i=>document.getElementById(i),MAX=2400;
+const W={plain:['Plain',(x,y)=>(x+y)%2],tw22:['Twill 2/2',(x,y)=>(x+y)%4<2],tw13:['Twill 1/3, weft shows',(x,y)=>(x+y)%4==0],tw31:['Twill 3/1, warp shows',(x,y)=>(x+y)%4>0],s5f:['Satin 5, weft shows',(x,y)=>x%5==y*2%5],s5p:['Satin 5, warp shows',(x,y)=>x%5!=y*2%5],s8f:['Satin 8, weft shows',(x,y)=>x%8==y*3%8],s8p:['Satin 8, warp shows',(x,y)=>x%8!=y*3%8],up:['All warp up (solid black)',()=>1],down:['All warp down (solid white)',()=>0]};
+const DEF=['plain','s8f','s5p','tw13','tw31','s5f','s8p','tw22'];
+let src,name='sample-motif',S={mode:'W',ws:[...DEF],st:'fill',wk:{lines:['s8f','up'],fill:['plain','up','s8f'],zari:['s8p','s8p','s8f']}},g,bad,lab,pal,cnt,w,h,smallC,z=1,ox=0,oy=0,edits=[],editing=false,filling=false,dls=null,floats=0,oversize=false;
+const mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;return c};
+function sample(){const c=mk(360,360),x=c.getContext('2d');x.fillStyle='#7a1030';x.fillRect(0,0,360,360);
+ const pais=(cx,cy,s,r,f)=>{x.save();x.translate(cx,cy);x.rotate(r);x.scale(s*f,s);
+  const p=(k,col)=>{x.save();x.scale(k,k);x.fillStyle=col;x.beginPath();x.moveTo(0,-95);x.bezierCurveTo(46,-100,42,-52,20,-46);x.bezierCurveTo(74,-22,66,66,0,66);x.bezierCurveTo(-68,66,-66,-20,-32,-46);x.bezierCurveTo(-14,-62,-8,-82,0,-95);x.fill();x.restore()};
+  p(1,'#f2c14e');p(.8,'#7a1030');p(.68,'#1f7a5a');x.fillStyle='#f2c14e';for(let i=0;i<8;i++){x.save();x.translate(0,14);x.rotate(i*Math.PI/4);x.beginPath();x.ellipse(0,-17,5,11,0,0,7);x.fill();x.restore()}x.fillStyle='#7a1030';x.beginPath();x.arc(0,14,6,0,7);x.fill();x.restore()};
+ pais(180,192,1.45,.2,1);
+ x.fillStyle='#f2c14e';for(const y of [0,340])x.fillRect(0,y,360,20);x.fillStyle='#1f7a5a';for(const y of [10,350])for(let i=0;i<18;i++){x.beginPath();x.moveTo(i*20+10,y-8);x.lineTo(i*20+18,y);x.lineTo(i*20+10,y+8);x.lineTo(i*20+2,y);x.fill()}
+ x.fillStyle='#f2c14e';for(const [a,b] of [[40,180],[320,180],[40,60],[320,60],[40,300],[320,300]])for(let i=0;i<6;i++){x.save();x.translate(a,b);x.rotate(i*Math.PI/3);x.beginPath();x.ellipse(0,-11,5,10,0,0,7);x.fill();x.restore()}return c}
+const num=(i,a,b)=>Math.min(b,Math.max(a,Math.round(+$(i).value)||a));
+function small(w=num('w',8,MAX),h=num('h',8,MAX)){const c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);let s=src,a=s.width,b=s.height;
+ while(a>w*2&&b>h*2){const t=mk(a>>1,b>>1);t.getContext('2d').drawImage(s,0,0,t.width,t.height);s=t;a=t.width;b=t.height}
+ x.imageSmoothingEnabled=a>w||b>h;x.imageSmoothingQuality='high';x.drawImage(s,0,0,w,h);return c}
+function reduce(d,n){const H=new Map();for(let i=0;i<d.length;i+=4){const k=(d[i]>>3)<<10|(d[i+1]>>3)<<5|d[i+2]>>3;let e=H.get(k);if(!e)H.set(k,e=[0,0,0,0]);e[0]+=d[i];e[1]+=d[i+1];e[2]+=d[i+2];e[3]++}
+ const P=[...H].map(([k,e])=>({k,r:e[0]/e[3],g:e[1]/e[3],b:e[2]/e[3],n:e[3]})),D=(p,c)=>2*(p.r-c[0])**2+4*(p.g-c[1])**2+3*(p.b-c[2])**2;
+ P.sort((a,b)=>b.n-a.n);let C=[[P[0].r,P[0].g,P[0].b]];n=Math.min(n,P.length);
+ while(C.length<n){let m=-1,q=P[0];for(const p of P){const s=Math.min(...C.map(c=>D(p,c)))*p.n;if(s>m){m=s;q=p}}C.push([q.r,q.g,q.b])}
+ for(let it=0;it<14;it++){const A=C.map(()=>[0,0,0,0]);for(const p of P){let m=1e12;C.forEach((c,i)=>{const s=D(p,c);if(s<m){m=s;p.c=i}});const a=A[p.c];a[0]+=p.r*p.n;a[1]+=p.g*p.n;a[2]+=p.b*p.n;a[3]+=p.n}C=C.map((c,i)=>A[i][3]?A[i].slice(0,3).map(v=>v/A[i][3]):c)}
+ const M=new Map(P.map(p=>[p.k,p.c])),L=new Uint8Array(d.length/4);for(let i=0;i<L.length;i++)L[i]=M.get((d[i*4]>>3)<<10|(d[i*4+1]>>3)<<5|d[i*4+2]>>3);return[L,C]}
+function despeckle(L,n){const O=L.slice(),t=new Uint8Array(n);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){t.fill(0);const i=y*w+x;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)t[L[i+a*w+b]]++;if(t[L[i]]<3){let m=0;for(let k=1;k<n;k++)if(t[k]>t[m])m=k;O[i]=m}}return O}
+// Every line is read as a ring, because the design repeats: the last thread meets the first one again.
+function runs(max,fn){for(const [A,B,st,sl] of [[h,w,1,w],[w,h,w,1]])for(let a=0;a<A;a++){const o=a*sl;let f=0;while(f<B&&g[o+f*st]==g[o+(f+B-1)%B*st])f++;if(f==B){if(B>max)fn(o,0,B,B,st);continue}
+ let s=f;for(let b=1;b<=B;b++){const c=f+b;if(b==B||g[o+c%B*st]!=g[o+(c-1)%B*st]){if(c-s>max)fn(o,s,c-s,B,st);s=c}}}}
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+function check(){const m=num('mf',2,60);if($('bind').checked){const q=m+1;let e=1;for(let k=2;k<q-1;k++)if(gcd(k,q)==1){e=k;break}
+  // Tie each long float once per m threads, on a satin lattice where possible, and only where the tie does not lengthen a float the other way.
+  const cross=(j,st)=>{const x=j%w,y=(j-x)/w,v=g[j]^1,B=st==1?h:w,c=st==1?w:1,o=st==1?x:y*w,p=st==1?y:x;let n=1;for(let k=1;k<B&&g[o+(p+k)%B*c]==v;k++)n++;if(n>=B)return n;for(let k=1;k<B&&g[o+(p-k+B)%B*c]==v;k++)n++;return n};
+  for(let p=0;p<8;p++){let hit=0;const T=[];runs(m,(...r)=>T.push(r));for(const [o,s0,l,B,st] of T){const at=k=>o+(s0+k)%B*st,v=g[at(0)];let s=0;while(l-s>m){const hi=Math.min(s+m,l-2),ok=k=>g[at(k)]==v&&cross(at(k),st)<=m;let k=hi;for(;k>s;k--){const j=at(k),x=j%w;if((x+e*((j-x)/w))%q==0&&ok(k))break}if(k<=s)for(k=hi;k>s&&!ok(k);k--);if(k>s){g[at(k)]^=1;hit++;s=k+1}else s+=m}}if(!hit)break}}
+ for(const j of edits)if(j>=0)g[j]^=1;recount()}
+function recount(){bad=new Uint8Array(w*h);floats=0;let long=0;runs(num('mf',2,60),(o,s,l,B,st)=>{floats++;long=Math.max(long,l);for(let k=0;k<l;k++)bad[o+(s+k)%B*st]=1});
+ $('fl').textContent=floats?`Floats over the limit: ${floats.toLocaleString("en-IN")}. The longest is ${long} threads.`:'No float is longer than the limit.';$('fl').style.color=floats?'var(--bad)':'';
+ $('say').textContent=(oversize?`This image was larger than ${MAX} pixels, so it was scaled down. `:'')+(S.mode=='B'?'Plain black and white has no weave inside the shapes, so treat it as artwork, not a loom file.':floats?($('bind').checked?'A few long floats remain, shown in red. Tie them with Edit points.':'Some threads would hang loose. Turn on binding, or choose a tighter weave.'):(S.mode=='S'?'Read as a line sketch: paper shade and sheet edges removed. ':'')+'The graph passes the float check, including where repeats join.');draw()}
+function lines(d,sens,tidy,grow){const N=w*h,L=new Float32Array(N),I=new Float64Array((w+1)*(h+1)),q=Math.max(6,Math.round(Math.max(w,h)/40));
+ for(let y=0,i=0;y<h;y++){let r=0;for(let x=0;x<w;x++,i++){L[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];r+=L[i];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+r}}
+ let O=new Uint8Array(N);const k=1-(.36-sens*.016);for(let y=0,i=0;y<h;y++){const a=Math.max(0,y-q),b=Math.min(h,y+q+1);for(let x=0;x<w;x++,i++){const c=Math.max(0,x-q),e=Math.min(w,x+q+1),m=(I[b*(w+1)+e]-I[a*(w+1)+e]-I[b*(w+1)+c]+I[a*(w+1)+c])/((b-a)*(e-c));O[i]=L[i]<m*k?1:0}}
+ if(tidy){const min=Math.max(4,Math.round(N/40000)),seen=new Uint8Array(N);for(let i=0;i<N;i++)if(O[i]&&!seen[i]){const c=[i];seen[i]=1;for(let p=0;p<c.length;p++){const j=c[p],x=j%w,y=(j-x)/w;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const X=x+b,Y=y+a,t=Y*w+X;if(X>=0&&Y>=0&&X<w&&Y<h&&O[t]&&!seen[t]){seen[t]=1;c.push(t)}}}if(c.length<min)for(const j of c)O[j]=0}}
+ for(let g=0;g<grow;g++){const P=O.slice();for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(O[i]){if(g%2){if(x)P[i-1]=1;if(y)P[i-w]=1}else{if(x<w-1)P[i+1]=1;if(y<h-1)P[i+w]=1}}O=P}return O}
+function trace(sens,tidy,grow,style,gap){const q=w*h<1.6e6?2:1,W2=w*q,H2=h*q,N=W2*H2,d=small(W2,H2).getContext('2d').getImageData(0,0,W2,H2).data;let L=new Float32Array(N);for(let i=0;i<N;i++)L[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+ for(const [st,n,sl,m] of [[1,W2,W2,H2],[W2,H2,1,W2]]){const B=new Float32Array(N);for(let a=0;a<m;a++)for(let b=0;b<n;b++){const i=a*sl+b*st;B[i]=(L[b?i-st:i]+2*L[i]+L[b<n-1?i+st:i])/4}L=B}
+ // Paper brightness: the light end of each block, blended between blocks, so shadows on the sheet are not read as ink.
+ const nx=Math.max(1,Math.round(24*w/Math.max(w,h))),ny=Math.max(1,Math.round(24*h/Math.max(w,h))),P=new Float32Array(nx*ny),H=new Uint32Array(256);for(let b=0;b<ny;b++)for(let a=0;a<nx;a++){H.fill(0);let n=0;for(let y=b*H2/ny|0;y<((b+1)*H2/ny|0);y++)for(let x=a*W2/nx|0;x<((a+1)*W2/nx|0);x++){H[L[y*W2+x]|0]++;n++}let r=n*.2,v=255;while(v>0&&(r-=H[v])>0)v--;P[b*nx+a]=v}
+ const hi=.40-sens*.013,lo=hi*.62,K=new Uint8Array(N);for(let y=0,i=0;y<H2;y++){const v=Math.min(ny-1,Math.max(0,(y+.5)*ny/H2-.5)),b=v|0,c=Math.min(ny-1,b+1),f=v-b;for(let x=0;x<W2;x++,i++){const u=Math.min(nx-1,Math.max(0,(x+.5)*nx/W2-.5)),a=u|0,e=Math.min(nx-1,a+1),t=u-a,m=(P[b*nx+a]*(1-t)+P[b*nx+e]*t)*(1-f)+(P[c*nx+a]*(1-t)+P[c*nx+e]*t)*f,k=1-L[i]/Math.max(40,m);K[i]=k>hi?2:k>lo?1:0}}
+ // A faint mark counts only when it joins a firm one.
+ const st=[];for(let i=0;i<N;i++)if(K[i]==2)st.push(i);while(st.length){const i=st.pop(),x=i%W2;for(const j of [x?i-1:i,x<W2-1?i+1:i,i-W2,i+W2])if(K[j]==1){K[j]=2;st.push(j)}}
+ let O=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=0;for(let a=0;a<q;a++)for(let b=0;b<q;b++)c+=K[(y*q+a)*W2+x*q+b]==2;O[y*w+x]=c*2>=q*q?1:0}
+ if(tidy){const min=Math.max(4,Math.round(w*h/50000)),seen=new Uint8Array(w*h),ex=w*.03,ey=h*.03;for(let i=0;i<w*h;i++)if(O[i]&&!seen[i]){const c=[i];seen[i]=1;let x0=w,x1=0,y0=h,y1=0;for(let p=0;p<c.length;p++){const j=c[p],x=j%w,y=(j-x)/w;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const X=x+b,Y=y+a,t=Y*w+X;if(X>=0&&Y>=0&&X<w&&Y<h&&O[t]&&!seen[t]){seen[t]=1;c.push(t)}}}
+  const edge=y1<ey||y0>h-1-ey||x1<ex||x0>w-1-ex;if(c.length<min||edge)for(const j of c)O[j]=0}}
+ const fat=(O,r,can)=>{for(let k=0;k<r;k++){const Q=O.slice();for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(O[i]){for(const j of [x?i-1:i,x<w-1?i+1:i,y?i-w:i,y<h-1?i+w:i])if(!can||can[j])Q[j]=1}O=Q}return O};
+ for(let k=0;k<grow;k++){const Q=O.slice();for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(O[i]){if(k%2){if(x)Q[i-1]=1;if(y)Q[i-w]=1}else{if(x<w-1)Q[i+1]=1;if(y<h-1)Q[i+w]=1}}O=Q}
+ if(style=='lines')return O;
+ // Closed shapes: whatever the outside cannot reach, after bridging small breaks in the pencil line.
+ const wall=fat(O,gap),out=new Uint8Array(w*h),z=[];const go=j=>{if(!wall[j]&&!out[j]){out[j]=1;z.push(j)}};for(let x=0;x<w;x++){go(x);go((h-1)*w+x)}for(let y=0;y<h;y++){go(y*w);go(y*w+w-1)}while(z.length){const i=z.pop(),x=i%w;if(x)go(i-1);if(x<w-1)go(i+1);if(i>=w)go(i-w);if(i<w*(h-1))go(i+w)}
+ const free=O.map(v=>v?0:1),far=fat(out,gap,free),R=new Uint8Array(w*h);for(let i=0;i<R.length;i++)R[i]=O[i]?1:far[i]?0:2;
+ if(style=='zari'){const big=new Uint8Array(w*h),tiny=new Uint8Array(w*h),seen2=new Uint8Array(w*h);for(let i=0;i<R.length;i++)if(R[i]==2&&!seen2[i]){const c=[i];seen2[i]=1;for(let p=0;p<c.length;p++){const j=c[p],x=j%w;for(const k of [x?j-1:j,x<w-1?j+1:j,j-w,j+w])if(R[k]==2&&!seen2[k]){seen2[k]=1;c.push(k)}}for(const j of c)(c.length>=120?big:tiny)[j]=1}
+  const nb=fat(big,4),nt=fat(tiny,1),near=nb.map((v,i)=>v|nt[i]),line=R.map(v=>v==1?1:0),seen=new Uint8Array(w*h);
+  // Strokes standing free on the ground turn bright. Slivers left beside an outline stay dark, so edges are clean.
+  for(let i=0;i<R.length;i++)if(line[i]&&!near[i]&&!seen[i]){const c=[i];seen[i]=1;for(let p=0;p<c.length;p++){const j=c[p],x=j%w;for(const k of [x?j-1:j,x<w-1?j+1:j,j-w,j+w])if(line[k]&&!near[k]&&!seen[k]){seen[k]=1;c.push(k)}}if(c.length>=20)for(const j of c)R[j]=2}}return R}
+// Switches one enclosed area. Open ground, which reaches the edge of the design, is left alone.
+function swap(i){const a=lab[i];if(a==1||S.st=='lines')return 0;const b=a?0:2,z=[i];let edge=0;lab[i]=b;for(let p=0;p<z.length;p++){const j=z[p],x=j%w;if(!x||x==w-1||j<w||j>=w*(h-1))edge=1;for(const k of [x?j-1:j,x<w-1?j+1:j,j-w,j+w])if(lab[k]===a){lab[k]=b;z.push(k)}}if(edge&&!a){for(const j of z)lab[j]=a;return 0}return 1}
+function sketchy(){w=num('w',8,MAX);h=num('h',8,MAX);const d=small().getContext('2d').getImageData(0,0,w,h).data,O=lines(d,11,0,0),N=w*h;let ch=0,m=0,dk=0,both=0;for(let i=0;i<N;i++){const a=d[i*4],b=d[i*4+1],c=d[i*4+2];ch+=Math.max(a,b,c)-Math.min(a,b,c);m+=.299*a+.587*b+.114*c}ch/=N;m/=N;for(let i=0;i<N;i++)if(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]<m*.65){dk++;both+=O[i]}return ch<32&&m>120&&dk>N*.01&&dk<N*.35&&both>dk*.7}
+function build(){w=num('w',8,MAX);h=num('h',8,MAX);smallC=small();const d=smallC.getContext('2d').getImageData(0,0,w,h).data;g=new Uint8Array(w*h);
+ $('n').value=Math.min(8,Math.max(2,$('n').value));$('nn').textContent=$('n').value;$('tt').textContent=$('t').value;
+ $('lt').textContent=$('ls').value;
+ if(S.mode=='S'){S.st=$('style').value;lab=trace(+$('ls').value,$('clean').checked,num('th',0,3),S.st,num('gap',0,6));pal=S.st=='lines'?[[255,255,255],[30,30,30]]:[[150,150,150],[30,30,30],[255,255,255]];for(const e of edits)if(e<0)swap(-e-1);cnt=pal.map(()=>0);for(const l of lab)cnt[l]++;weaves();keys()}
+ else if(S.mode=='W'){[lab,pal]=reduce(d,+$('n').value);if($('clean').checked)lab=despeckle(lab,pal.length);cnt=pal.map(()=>0);for(const l of lab)cnt[l]++;
+  const o=cnt.map((_,i)=>i).sort((a,b)=>cnt[b]-cnt[a]),r=[];o.forEach((a,i)=>r[a]=i);for(let i=0;i<lab.length;i++)lab[i]=r[lab[i]];pal=o.map(i=>pal[i]);cnt=o.map(i=>cnt[i]);weaves();keys()}
+ else{const t=+$('t').value,v=$('inv').checked;for(let i=0;i<g.length;i++)g[i]=(.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]<t)!=v?1:0}
+ check();const e=num('epi',10,400),p=num('ppi',10,400);$('cloth').textContent=`One repeat weaves about ${(w/e).toFixed(2)} × ${(h/p).toFixed(2)} inches.`;
+ $('c1').textContent=`Original, ${src.width} × ${src.height} pixels`;$('c2').textContent=`Graph, ${w} hooks × ${h} picks`;$('dn').textContent=`A zip with the ${w} × ${h} black and white BMP, ${S.mode!='B'?'the reduced-colour BMP, ':''}a PNG copy and a settings sheet.`}
+const ws=()=>S.mode=='S'?S.wk[S.st]:S.ws;
+function weaves(){const Q=ws();for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)g[i]=W[Q[lab[i]]][1](x,y)?1:0}
+function keys(){$('ks').innerHTML=pal.map((c,i)=>`<div class="k"><i style="background:rgb(${c.map(Math.round)})"></i><span>${S.mode=='S'?['Ground','Lines','Shapes'][i]+' ':''}${(cnt[i]/w/h*100).toFixed(0)}%</span><select id="k${i}" aria-label="Weave for colour ${i+1}">${Object.entries(W).map(([k,v])=>`<option value="${k}"${ws()[i]==k?' selected':''}>${v[0]}</option>`).join('')}</select></div>`).join('')}
+let gc,gi,mini,mz;function paint(){mini=0;gc=mk(w,h);const x=gc.getContext('2d'),I=x.createImageData(w,h),m=$('mark').checked&&S.mode!='B',cl=$('cloth2').getAttribute('aria-pressed')=='true',hx=i=>[1,3,5].map(k=>parseInt($(i).value.slice(k,k+2),16)).concat(255),A=hx('cw'),B=hx('cf');for(let i=0;i<g.length;i++){const r=m&&bad[i],v=g[i]?0:255;I.data.set(cl&&!r?(g[i]?A:B):r?(g[i]?[190,0,30,255]:[255,170,170,255]):[v,v,v,255],i*4)}x.putImageData(I,0,0);gi=I.data}
+// Shrinks by averaging whole areas, so a fine weave previews as an even tone and not as false large checks.
+function shrink(k){const W2=Math.max(1,Math.round(w*k)),H2=Math.max(1,Math.round(h*k));let A=new Float32Array(w*h*3);for(let i=0;i<w*h;i++)for(let c=0;c<3;c++)A[i*3+c]=gi[i*4+c];
+ for(let t=0;t<(k<.6?2:1);t++)for(const [n,m,st,sl] of [[w,h,3,w*3],[h,w,w*3,3]]){const B=new Float32Array(A.length);for(let a=0;a<m;a++)for(let b=0;b<n;b++){const i=a*sl+b*st,p=b?i-st:i+st,q=b<n-1?i+st:i-st;for(let c=0;c<3;c++)B[i+c]=(A[p+c]+2*A[i+c]+A[q+c])/4}A=B}
+ const ax=(A,n,n2,m,st,sl,ot,ol,len)=>{const B=new Float32Array(len),f=n/n2;for(let b=0;b<n2;b++){const s=b*f,e=Math.min(n,s+f);for(let j=Math.floor(s);j<e;j++){const v=(Math.min(e,j+1)-Math.max(s,j))/f;for(let a=0;a<m;a++)for(let c=0;c<3;c++)B[a*ol+b*ot+c]+=A[a*sl+j*st+c]*v}}return B};
+ A=ax(A,w,W2,h,3,w*3,3,W2*3,W2*h*3);A=ax(A,h,H2,W2,W2*3,3,W2*3,3,W2*H2*3);const c=mk(W2,H2),x=c.getContext('2d'),I=x.createImageData(W2,H2);for(let i=0;i<W2*H2;i++)I.data.set([A[i*3],A[i*3+1],A[i*3+2],255],i*4);x.putImageData(I,0,0);return c}
+function view(cv,im,grid){const r=devicePixelRatio||1,a=cv.clientWidth,b=cv.clientHeight;cv.width=a*r;cv.height=b*r;const x=cv.getContext('2d');x.scale(r,r);x.imageSmoothingEnabled=z<1;x.drawImage(im,-ox*z,-oy*z,w*z,h*z);
+ if(grid&&z>=6){for(const [st,c] of [[1,'rgba(128,128,128,.55)'],[8,'#7a1030']]){x.strokeStyle=c;x.lineWidth=1;x.beginPath();for(let i=Math.max(0,Math.ceil(ox/st)*st);i<=Math.min(w,ox+a/z);i+=st){x.moveTo((i-ox)*z,Math.max(0,-oy*z));x.lineTo((i-ox)*z,Math.min(b,(h-oy)*z))}for(let i=Math.max(0,Math.ceil(oy/st)*st);i<=Math.min(h,oy+b/z);i+=st){x.moveTo(Math.max(0,-ox*z),(i-oy)*z);x.lineTo(Math.min(a,(w-ox)*z),(i-oy)*z)}x.stroke()}}}
+function show(){if(!gc)return;const c=$('v2'),a=c.clientWidth/z,b=c.clientHeight/z;ox=a>=w?(w-a)/2:Math.min(w-a,Math.max(0,ox));oy=b>=h?(h-b)/2:Math.min(h-b,Math.max(0,oy));view($('v1'),smallC);const kr=z*(devicePixelRatio||1);if(kr<1&&(!mini||mz!=kr)){mini=shrink(kr);mz=kr}view(c,kr<1?mini:gc,1);const t=z<=fitZ()*1.01&&!editing?'auto':'none';$('v1').style.touchAction=c.style.touchAction=t;$('undo').disabled=!edits.length}
+const fitZ=()=>Math.min($('v2').clientWidth/w,$('v2').clientHeight/h);
+function draw(){paint();show()}
+function zoom(n,px,py){const c=$('v2');px??=c.clientWidth/2;py??=c.clientHeight/2;n=Math.min(32,Math.max(fitZ(),n));ox+=px/z-px/n;oy+=py/z-py/n;z=n;show()}
+let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>{build();keep()},120)};
+function load(c,nm,pick){oversize=Math.max(c.width,c.height)>MAX;src=c;name=nm;edits=[];const k=Math.min(1,MAX/Math.max(c.width,c.height));$('w').value=Math.max(8,Math.round(c.width*k));$('h').value=Math.max(8,Math.round(c.height*k));if(pick)mode(sketchy()?'S':'W');build();z=fitZ();show();keep()}
+async function take(f){if(!f)return;const u=URL.createObjectURL(f);try{const im=new Image;im.src=u;await im.decode();const c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);load(c,(f.name||'design').replace(/\.[^.]*$/,'').replace(/[^\w-]+/g,'-').slice(0,60)||'design',1)}catch{$('say').textContent='This file could not be opened. Use a JPG or PNG image.'}URL.revokeObjectURL(u)}
+// ---- files
+function bmp(bits,px,P){const rb=Math.ceil(w*bits/32)*4,off=54+P.length*4,B=new Uint8Array(off+rb*h),V=new DataView(B.buffer);B[0]=66;B[1]=77;V.setUint32(2,B.length,true);V.setUint32(10,off,true);V.setUint32(14,40,true);V.setInt32(18,w,true);V.setInt32(22,h,true);V.setUint16(26,1,true);V.setUint16(28,bits,true);V.setUint32(34,rb*h,true);V.setInt32(38,Math.round(num('epi',10,400)*39.37),true);V.setInt32(42,Math.round(num('ppi',10,400)*39.37),true);V.setUint32(46,P.length,true);
+ P.forEach((c,i)=>B.set([c[2],c[1],c[0],0],54+i*4));for(let y=0;y<h;y++)for(let x=0,o=off+(h-1-y)*rb;x<w;x++){const v=px(y*w+x);if(bits==1){if(v)B[o+(x>>3)]|=128>>(x&7)}else B[o+x]=v}return B}
+const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const v of b)c=T[(c^v)&255]^c>>>8;return~c>>>0};
+function zip(fs){const E=new TextEncoder,out=[],cd=[];let o=0;for(const [n,b] of fs){const nm=E.encode(n),q=new DataView(new ArrayBuffer(26));q.setUint16(0,20,true);q.setUint16(8,33,true);q.setUint32(10,crc(b),true);q.setUint32(14,b.length,true);q.setUint32(18,b.length,true);q.setUint16(22,nm.length,true);const m=new Uint8Array(q.buffer);out.push(new Uint8Array([80,75,3,4]),m,nm,b);const t=new DataView(new ArrayBuffer(14));t.setUint32(10,o,true);cd.push(new Uint8Array([80,75,1,2,20,0]),m,new Uint8Array(t.buffer).subarray(0,14),nm);o+=30+nm.length+b.length}
+ const s=cd.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,fs.length,true);e.setUint16(10,fs.length,true);e.setUint32(12,s,true);e.setUint32(16,o,true);return new Blob([...out,...cd,new Uint8Array(e.buffer)],{type:'application/zip'})}
+async function pack(){const c=mk(w,h),x=c.getContext('2d'),I=x.createImageData(w,h);for(let i=0;i<g.length;i++){const v=g[i]?0:255;I.data.set([v,v,v,255],i*4)}x.putImageData(I,0,0);const png=new Uint8Array(await(await new Promise(r=>c.toBlob(r))).arrayBuffer());
+ const F=[[name+'-graph.bmp',bmp(1,i=>g[i]?0:1,[[0,0,0],[255,255,255]])],[name+'-graph.png',png]];if(S.mode!='B')F.push([name+'-colours.bmp',bmp(8,i=>lab[i],pal.map(c=>c.map(Math.round)))]);
+ F.push(['settings.txt',new TextEncoder().encode([`Design: ${name}`,`Hooks: ${w}`,`Picks: ${h}`,`Warp threads per inch: ${$('epi').value}`,`Weft threads per inch: ${$('ppi').value}`,'Black = warp lifted, white = warp down',...(S.mode!='B'?pal.map((c,i)=>`Colour ${i+1} rgb(${c.map(Math.round)}): ${W[ws()[i]][0]}`):['Plain black and white artwork, no weaves applied']),`Longest float allowed: ${$('mf').value}`,`Floats over the limit: ${floats}`,'Weave a small sample before full production.'].join('\r\n'))]);return zip(F)}
+$('save').onclick=async()=>{try{const data=await pack(),filename=name+'-jacquard.zip';if(window.claude?.use){dls??=await claude.use('downloads');if(!dls){$('dn').textContent='Downloads are not available in this view. Open the page on claude.ai.';return}await dls.save({filename,data})}else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}}catch(e){$('dn').textContent=e?.code=='declined'?'Download cancelled.':'The download did not start. Please try again.'}};
+// On its own website the browser can save the loom BMP directly.
+if(!window.claude?.use){$('one').hidden=false;$('one').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bmp(1,i=>g[i]?0:1,[[0,0,0],[255,255,255]])],{type:'image/bmp'}));a.download=name+'-graph.bmp';a.click()}}
+// ---- controls
+$('file').onchange=e=>take(e.target.files[0]);const D=$('drop');for(const t of ['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();D.classList.toggle('over',t=='dragover');if(t=='drop')take(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{const f=[...e.clipboardData.files][0];if(f)take(f)});
+for(const i of ['w','h'])$(i).onchange=()=>{edits=[];$(i).value=num(i,8,MAX);build();z=fitZ();show();keep()};$('style').onchange=()=>mode('S');for(const i of ['epi','ppi','mf','n','t','clean','inv','bind','ls','th','gap','style'])$(i).oninput=later;$('mark').onchange=draw;
+$('exact').onclick=()=>load(src,name,0);$('shape').onclick=()=>{edits=[];$('h').value=Math.min(MAX,Math.max(8,Math.round(num('w',8,MAX)*src.height/src.width*num('ppi',10,400)/num('epi',10,400))));build();z=fitZ();show();keep()};
+$('r8').onclick=()=>{edits=[];for(const i of ['w','h'])$(i).value=Math.max(8,Math.round(num(i,8,MAX)/8)*8);build();z=fitZ();show();keep()};
+function mode(m){if(m=='S'&&S.mode!='S')$('bind').checked=true;S.mode=m;$('mS').setAttribute('aria-pressed',m=='S');$('cz').hidden=m!='W';$('fa').hidden=m!='S'||$('style').value=='lines';if($('fa').hidden&&filling)$('fa').click();$('sk').hidden=m!='S';$('mW').setAttribute('aria-pressed',m=='W');$('mB').setAttribute('aria-pressed',m=='B');$('weave').hidden=m=='B';$('bw').hidden=m=='W'}
+$('mW').onclick=()=>{mode('W');later()};$('mS').onclick=()=>{mode('S');later()};$('mB').onclick=()=>{mode('B');later()};
+$('auto').onclick=()=>{const d=smallC.getContext('2d').getImageData(0,0,w,h).data,H=new Float64Array(256);for(let i=0;i<d.length;i+=4)H[Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2])]++;let N=w*h,s=0,b=0,q=0,m=-1,t=128;H.forEach((v,i)=>s+=v*i);for(let i=0;i<255;i++){b+=H[i];q+=H[i]*i;if(b&&b<N){const k=b*(N-b)*(q/b-(s-q)/(N-b))**2;if(k>m){m=k;t=i+1}}}$('t').value=t;later()};
+$('ks').onchange=e=>{ws()[+e.target.id.slice(1)]=e.target.value;weaves();check();keep()};
+$('cloth2').onclick=()=>{const b=$('cloth2'),v=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',v);$('yc').hidden=!v;draw()};$('cw').oninput=$('cf').oninput=draw;
+$('fit').onclick=()=>{z=fitZ();show()};$('in').onclick=()=>zoom(z*1.6);$('out').onclick=()=>zoom(z/1.6);$('checks').onclick=()=>zoom(12);
+$('edit').onclick=()=>{if(filling)$('fa').click();editing=!editing;$('edit').setAttribute('aria-pressed',editing);$('v2').style.cursor=editing?'crosshair':'grab';if(editing&&z<8)zoom(12);else show()};
+$('undo').onclick=()=>{const j=edits.pop();if(j!=null){if(j<0)build();else{g[j]^=1;recount()}keep()}};
+$('fa').onclick=()=>{const on=!filling;if(editing)$('edit').click();filling=on;$('fa').setAttribute('aria-pressed',on);$('v2').style.cursor=on?'crosshair':'grab';if(on)$('say').textContent='Tap any enclosed area on the graph to switch it between ground and shape.'};
+for(const i of ['v1','v2']){const c=$(i);let p;c.onpointerdown=e=>{p=[e.clientX,e.clientY,0];if(c.style.touchAction=='none'||e.pointerType=='mouse')c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!p)return;const a=e.clientX-p[0],b=e.clientY-p[1];p[2]+=Math.abs(a)+Math.abs(b);if(p[2]<5)return;ox-=a/z;oy-=b/z;p[0]=e.clientX;p[1]=e.clientY;show()};
+ c.onpointerup=e=>{if(p&&p[2]<5&&(editing||filling)&&i=='v2'){const r=c.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/z+ox),y=Math.floor((e.clientY-r.top)/z+oy);if(x>=0&&y>=0&&x<w&&y<h){const j=y*w+x;if(filling){const l=lab[j];if(l==1)$('say').textContent='That spot is a line. Tap inside the area beside it.';else if(swap(j)){edits.push(-j-1);build();keep()}else $('say').textContent='That is open ground. Raise Bridge breaks in lines to close the shape first.'}else{edits.push(j);g[j]^=1;recount();keep()}}}p=0};c.onpointercancel=()=>p=0;
+ c.addEventListener('wheel',e=>{if(!e.ctrlKey&&z<=fitZ()*1.01&&e.deltaY>0)return;e.preventDefault();const r=c.getBoundingClientRect();zoom(z*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},{passive:false})}
+const F=['w','h','epi','ppi','n','t','mf','ls','th','gap','style','cw','cf'],C=['clean','inv','bind','mark'],hot=window.claude?.hot;
+let shot='';function keep(){hot?.snapshot?.(()=>{if(shot[0]!==src){const u=src.toDataURL();shot=[src,u.length<1.5e6?u:'']}return{S,name,edits,img:shot[1],f:F.map(i=>$(i).value),c:C.map(i=>$(i).checked)}})}
+async function boot(d){if(d?.img)try{const im=new Image;im.src=d.img;await im.decode();const c=mk(im.width,im.height);c.getContext('2d').drawImage(im,0,0);S={...S,...d.S,wk:Array.isArray(d.S.wk)?S.wk:d.S.wk||S.wk};src=c;name=d.name;edits=d.edits;F.forEach((i,k)=>$(i).value=d.f[k]??$(i).value);mode(S.mode);C.forEach((i,k)=>$(i).checked=d.c[k]);build();z=fitZ();show();keep();return}catch{}
+ load(sample(),'sample-motif');$('c1').textContent='Sample motif, 360 × 360 pixels'}
+let lw=0;const ro=new ResizeObserver(()=>{const c=$('v2').clientWidth;if(g&&c!=lw){const f=!lw||z<=fitZ()*1.3;lw=c;if(f)z=fitZ();show()}});
+hot?.ready?hot.ready(boot):boot(hot?.data);ro.observe($('v2'));
+}</script></body></html>
