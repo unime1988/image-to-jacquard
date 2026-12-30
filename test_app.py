@@ -1,5 +1,6 @@
 """Checks the app in a real browser before it goes live."""
 import io
+import json
 from pathlib import Path
 
 import numpy as np
@@ -66,6 +67,36 @@ def main():
         assert design.shape == (300, 600) and set(np.unique(design)) == {0, 1, 2}, "wrong size or colours"
         assert (design[:, :300] == design[:, 300:]).all(), "the repeat is not exact"
         assert design[80, 110] == 1 and design[110, 110] == 2, "shape or accent is missing"
+
+        # AI review, with a stand-in for the API: a correction is applied and the key is not kept
+        calls = []
+
+        def reply(route):
+            body = json.loads(route.request.post_data)
+            calls.append(body)
+            first = len(calls) == 1
+            answer = {"subject": "A leaf", "score": 50 if first else 90, "summary": "ok", "issues": ["x"], "cuts": [],
+                      "changes": [{"id": n, "role": "ground"} for n in range(1, 9)] if first else [],
+                      "line_strength_change": 0, "lesson": "l"}
+            route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
+                          body=json.dumps({"content": [{"type": "text", "text": json.dumps(answer)}], "usage": {}}))
+
+        page.route("https://api.anthropic.com/**", reply)
+        page.select_option("#ax", "1,1,0")
+        page.fill("#secretkey", "stand-in")
+        page.click("#go")
+        page.wait_for_function("!document.querySelector('#go').disabled")
+        assert len(calls) == 2 and "90 / 100" in page.inner_text("#rank"), page.inner_text("#aisay")
+
+        def dark():
+            with page.expect_download() as d:
+                page.click("#two")
+            return (np.array(Image.open(d.value.path())) == 1).mean()
+
+        fixed = dark()
+        page.click("#back")
+        assert dark() > fixed * 1.5, "the correction was not applied or not undone"
+        assert not page.evaluate("Object.keys(localStorage).includes('jqKey')"), "the key was kept without consent"
 
         page.click("#mS")
         assert longest_float(graph()) <= 8, "sketch mode leaves a long float"
