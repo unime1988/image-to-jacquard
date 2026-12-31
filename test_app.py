@@ -104,6 +104,7 @@ def main():
         page.check("#gate")
         assert page.is_disabled("#two"), "the gate did not lock"
         page.fill("#secretkey", "stand-in")
+        page.select_option("#meth", "trace")
         page.click("#go")
         page.wait_for_function("!document.querySelector('#go').disabled")
         assert len(calls) == 2 and "approved" in page.inner_text("#rank"), page.inner_text("#aisay")
@@ -120,6 +121,33 @@ def main():
         page.uncheck("#gate")
         assert dark() > fixed * 1.5, "the correction was not applied or not undone"
         assert not page.evaluate("Object.keys(localStorage).includes('jqKey')"), "the key was kept without consent"
+
+        # Redraw: a script becomes whole, even, mirrored shapes, and a report is answered with edits
+        script = ("<drawing mirror=yes>\nstem 50,10 50,190 w=3 g=a once\nsprig 50,180 20,40 w=2 n=4 len=12 wd=5 g=a\n"
+                  "bird 24,150 size=34\nleaf 10,20 30,30\ndot 20,60 r=3\n</drawing>")
+        turns = [script, 50, "<edits>\nadd flower 20,100 r=8\n</edits>", 92]
+
+        def draws(route):
+            turn = turns.pop(0)
+            if isinstance(turn, int):
+                marks = dict.fromkeys(["shapes", "borders", "accents", "balance", "likeness"], turn)
+                turn = json.dumps({"subject": "s", "scores": marks, "blockers": ["no flower"] if turn < 85 else [],
+                                   "summary": "ok", "issues": [], "cuts": [], "line_strength_change": 0, "lesson": "l", "changes": []})
+            route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
+                          body=json.dumps({"content": [{"type": "text", "text": turn}], "usage": {}}))
+
+        page.unroute("https://api.anthropic.com/**")
+        page.route("https://api.anthropic.com/**", draws)
+        page.check("#gate")
+        page.select_option("#meth", "draw")
+        page.click("#go")
+        page.wait_for_function("!document.querySelector('#go').disabled")
+        assert not turns and "approved" in page.inner_text("#rank"), page.inner_text("#aisay")
+        with page.expect_download() as d:
+            page.click("#two")
+        design = np.array(Image.open(d.value.path()))
+        assert (design == design[:, ::-1]).all(), "a mirrored drawing is not symmetrical"
+        page.uncheck("#gate")
 
         page.click("#mS")
         assert longest_float(graph()) <= 8, "sketch mode leaves a long float"
