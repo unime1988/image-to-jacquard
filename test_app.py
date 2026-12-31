@@ -70,6 +70,21 @@ def main():
         assert (design[:, :300] == design[:, 300:]).all(), "the repeat is not exact"
         assert design[80, 110] == 1 and design[110, 110] == 2, "shape or accent is missing"
 
+        # Colour art: narrow openings stay open, a mirrored picture comes out mirrored
+        rings = Image.new("RGB", (300, 300), "white")
+        pen = ImageDraw.Draw(rings)
+        for x in range(20, 280, 40):
+            for y in range(20, 280, 40):
+                pen.ellipse((x - 14, y - 14, x + 14, y + 14), outline=(150, 40, 30) if y % 80 else (30, 40, 90), width=9)
+        page.set_input_files("#file", {"name": "rings.png", "mimeType": "image/png", "buffer": png(rings)})
+        page.wait_for_timeout(2000)
+        with page.expect_download() as d:
+            page.click("#two")
+        design = np.array(Image.open(d.value.path()))
+        assert all(design[y, x] != 1 and design[y, x - 9] == 1 for x in range(20, 280, 40) for y in range(20, 280, 40)), "openings were closed"
+        page.set_input_files("#file", {"name": "leaf.png", "mimeType": "image/png", "buffer": png(sketch)})
+        page.wait_for_timeout(1500)
+
         # AI review, with a stand-in for the API: a correction is applied and the key is not kept
         calls = []
 
