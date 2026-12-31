@@ -127,8 +127,8 @@ def main():
         assert not page.evaluate("Object.keys(localStorage).includes('jqKey')"), "the key was kept without consent"
 
         # Redraw: components are listed and locked, a bird drawn as a flower is caught and only that one is redrawn
-        listed = ("<parts>\n1 bird 8,130 40,170 face=right bird\n2 plant 30,10 70,120 plant\n3 flower 6,60 26,80 flower\n</parts>")
-        good = {1: "bird 24,150 size=30", 2: "sprig 50,120 50,12 w=2 n=5 len=12 wd=5 once", 3: "flower 16,70 r=9 n=8"}
+        listed = ("<parts>\n1 bird 8,130 40,170 face=right bird\n2 plant 30,10 70,120 plant\n3 flower 6,60 26,80 flower\n4 ring 40,190 60,200 ring on the join\n</parts>")
+        good = {1: "bird 24,150 size=30", 2: "sprig 50,120 50,12 w=2 n=5 len=12 wd=5 once", 3: "flower 16,70 r=9 n=8", 4: "ring 50,200 r=9 w=3 once"}
         asked = []
 
         def draws(route):
@@ -136,6 +136,8 @@ def main():
             text = "\n".join(c.get("text", "") for c in body["messages"][0]["content"])
             if "Before anyone draws" in body["system"]:
                 answer = listed
+            elif "puts a finished block into repeat" in body["system"]:
+                answer = "<parts></parts><drawing></drawing>"
             elif "locked components and draw each one" in body["system"]:
                 ids = [int(line.split()[0]) for line in text.split("Draw these locked components:\n")[1].split("\n") if line]
                 asked.append(ids)
@@ -151,7 +153,7 @@ def main():
         page.unroute("https://api.anthropic.com/**")
         page.route("https://api.anthropic.com/**", draws)
         page.evaluate("""() => { const c = document.createElement('canvas'); c.width = 100; c.height = 200; const x = c.getContext('2d');
-            x.fillStyle = '#fff'; x.fillRect(0, 0, 100, 200); x.fillStyle = '#a02'; x.fillRect(46, 10, 8, 110);
+            x.fillStyle = '#fff'; x.fillRect(0, 0, 100, 200); x.fillStyle = '#a02'; x.fillRect(46, 10, 8, 110); x.fillRect(42, 192, 16, 8);
             x.fillRect(10, 135, 20, 30); x.fillRect(70, 135, 20, 30); window.testPicture = c.toDataURL().split(',')[1]; }""")
         page.check("#gate")
         page.select_option("#meth", "draw")
@@ -161,11 +163,16 @@ def main():
         page.wait_for_function("!document.querySelector('#go').disabled")
         assert "approved" in page.inner_text("#rank"), page.inner_text("#aisay") + page.inner_text("#iss")
         assert asked[-1] == [1], f"redrew {asked}, expected only the bird"
-        assert page.inner_text("#cmt").startswith("3 of 3"), page.inner_text("#cmt")
+        assert page.inner_text("#cmt").startswith("4 of 4"), page.inner_text("#cmt")
         with page.expect_download() as d:
             page.click("#two")
         design = np.array(Image.open(d.value.path()))
         assert (design == design[:, ::-1]).all(), "a mirrored drawing is not symmetrical"
+
+        # Repeat: a ring that leaves the bottom comes in at the top, as on endless cloth
+        page.evaluate("document.querySelectorAll('#cml details').forEach(d => d.open = true)")
+        assert page.is_visible("#rpc") and "stop dead" not in page.inner_text("#rpm"), page.inner_text("#rpm")
+        assert design[:4].any() and design[-4:].any(), "nothing crosses the join on endless cloth"
 
         # Library: an artist motif is placed thread for thread, with no AI drawing
         library = {"examples": [{"k": "line", "n": "", "a": PIXEL, "b": PIXEL}], "lessons": [],
