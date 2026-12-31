@@ -20,6 +20,8 @@ Paste your own Claude API key and drop in a reference. In Artist style, Claude c
 2. Claude draws the components a few at a time from a kit of stems, leaves, flowers, ribbons and animals. The tool never lets one component erase another, and birds and animals keep clear ground around them.
 3. The page matches every component with the list at no cost: present, the same kind, in its place, whole, with its eyes. Only those that fail are drawn again. Claude then compares the result with the reference once more.
 
+**Artist's motifs.** A motif is a piece cut thread for thread from a finished artist design. Where a component is the same thing as a motif, the page places the artist's own piece and no AI draws it. To add one, open an artist final on the page and draw a loop around the motif. Each component also has a card with the reference, the design and a better idea. A taught idea goes with every later design. Motifs and ideas live in your browser and your examples file, never in this repository.
+
 The number of leaves or petals may differ. The kind of thing may not. Haiku 5.5 is the default model and spending stops at a limit you set. **Trace and correct** is the older method.
 
 **Study the artist pairs** compares three pictures of each job: the reference, this tool's own draft and the artist's final. Claude writes general rules on white space and motifs from the differences. The rules can be read and removed, and go with every later review of that kind.

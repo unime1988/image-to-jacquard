@@ -11,6 +11,9 @@ from playwright.sync_api import sync_playwright
 PAGE = Path(__file__).with_name("index.html").resolve().as_uri()
 
 
+PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
+
 def longest_float(graph):
     """Longest run of equal cells per line, reading each line as a ring."""
     best = 0
@@ -163,6 +166,25 @@ def main():
             page.click("#two")
         design = np.array(Image.open(d.value.path()))
         assert (design == design[:, ::-1]).all(), "a mirrored drawing is not symmetrical"
+
+        # Library: an artist motif is placed thread for thread, with no AI drawing
+        library = {"examples": [{"k": "line", "n": "", "a": PIXEL, "b": PIXEL}], "lessons": [],
+                   "library": [{"n": "test_flower", "k": "flower", "f": "", "w": 19, "h": 19, "d": "19b" + "b17ab" * 17 + "19b"}]}
+        page.set_input_files("#exl", {"name": "e.json", "mimeType": "application/json", "buffer": json.dumps(library).encode()})
+        page.wait_for_function("document.querySelectorAll('#lbl li').length == 1")
+        card = page.locator("#cml li", has_text="3. flower")
+        card.locator("summary").click()
+        before = len(asked)
+        card.locator("select").nth(1).select_option("test_flower")
+        page.wait_for_timeout(500)
+        page.uncheck("#gate")
+        with page.expect_download() as d:
+            page.click("#two")
+        design = np.array(Image.open(d.value.path()))
+        square = np.zeros((19, 19), int); square[[0, -1]] = 1; square[:, [0, -1]] = 1
+        found = any((design[y:y + 19, x:x + 19] == square).all() for y in range(50, 75) for x in range(0, 20))
+        assert len(asked) == before and found, "the artist motif was not placed as it is"
+        page.check("#gate")
         page.uncheck("#gate")
 
         page.click("#mS")
