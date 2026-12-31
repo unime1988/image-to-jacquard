@@ -10,7 +10,11 @@ Turns a JPG or PNG into a black and white jacquard graph (1-bit BMP) in the brow
 
 ## AI review
 
-Paste your own Claude API key and press **Review and improve**. Claude studies the reference, the graph and a numbered map of its shapes, scores the design and says which shapes are motif, accent or ground. The tool redraws and asks again, up to three rounds, and keeps the best score. Approved designs and artist pairs are saved in your browser and sent as examples with later reviews.
+Paste your own Claude API key and drop in a reference. In Artist style, Claude compares the graph with the reference and with approved examples of the same kind (hand drawing, line drawing or colour picture). It scores shapes, borders, accents, balance and likeness, lists faults a buyer would see, and corrects them for up to four rounds.
+
+**Nothing is released until it passes.** The graph stays covered and the downloads stay locked until there is no blocking fault and the score reaches the pass mark. Changing an approved design locks it again. The switch "Release only designs the AI approves" turns this off. Weave graph, Line sketch and Plain black and white are not checked by the AI.
+
+Examples and lessons are kept in your browser. Save them as a file to back them up or move them. Do not add an artist's work to this public repository.
 
 The key is never part of this code. It is typed by you, stays in your browser and goes only to Anthropic.
 

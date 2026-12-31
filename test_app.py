@@ -59,6 +59,8 @@ def main():
         pen.line((90, 110, 130, 110), fill="black", width=3)
         page.set_input_files("#file", {"name": "leaf.png", "mimeType": "image/png", "buffer": png(sketch)})
         page.wait_for_timeout(1500)
+        assert page.is_visible("#cover") and page.is_disabled("#two"), "an unchecked design was released"
+        page.uncheck("#gate")
         page.select_option("#ax", "2,1,0")
         assert longest_float(graph()) <= 8, "artist style leaves a long float"
         with page.expect_download() as d:
@@ -75,18 +77,22 @@ def main():
             body = json.loads(route.request.post_data)
             calls.append(body)
             first = len(calls) == 1
-            answer = {"subject": "A leaf", "score": 50 if first else 90, "summary": "ok", "issues": ["x"], "cuts": [],
-                      "changes": [{"id": n, "role": "ground"} for n in range(1, 9)] if first else [],
-                      "line_strength_change": 0, "lesson": "l"}
+            marks = dict.fromkeys(["shapes", "borders", "accents", "balance", "likeness"], 50 if first else 92)
+            answer = {"subject": "A leaf", "scores": marks, "blockers": ["x"] if first else [], "summary": "ok",
+                      "issues": [], "cuts": [], "line_strength_change": 0, "lesson": "l",
+                      "changes": [{"id": n, "role": "ground"} for n in range(1, 9)] if first else []}
             route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
                           body=json.dumps({"content": [{"type": "text", "text": json.dumps(answer)}], "usage": {}}))
 
         page.route("https://api.anthropic.com/**", reply)
         page.select_option("#ax", "1,1,0")
+        page.check("#gate")
+        assert page.is_disabled("#two"), "the gate did not lock"
         page.fill("#secretkey", "stand-in")
         page.click("#go")
         page.wait_for_function("!document.querySelector('#go').disabled")
-        assert len(calls) == 2 and "90 / 100" in page.inner_text("#rank"), page.inner_text("#aisay")
+        assert len(calls) == 2 and "approved" in page.inner_text("#rank"), page.inner_text("#aisay")
+        assert page.is_enabled("#two") and not page.is_visible("#cover"), "an approved design stayed locked"
 
         def dark():
             with page.expect_download() as d:
@@ -95,6 +101,8 @@ def main():
 
         fixed = dark()
         page.click("#back")
+        assert page.is_disabled("#two"), "a changed design was released"
+        page.uncheck("#gate")
         assert dark() > fixed * 1.5, "the correction was not applied or not undone"
         assert not page.evaluate("Object.keys(localStorage).includes('jqKey')"), "the key was kept without consent"
 
