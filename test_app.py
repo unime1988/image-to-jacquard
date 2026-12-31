@@ -1,5 +1,6 @@
 """Checks the app in a real browser before it goes live."""
 import io
+import base64
 import json
 from pathlib import Path
 
@@ -122,27 +123,42 @@ def main():
         assert dark() > fixed * 1.5, "the correction was not applied or not undone"
         assert not page.evaluate("Object.keys(localStorage).includes('jqKey')"), "the key was kept without consent"
 
-        # Redraw: a script becomes whole, even, mirrored shapes, and a report is answered with edits
-        script = ("<drawing mirror=yes>\nstem 50,10 50,190 w=3 g=a once\nsprig 50,180 20,40 w=2 n=4 len=12 wd=5 g=a\n"
-                  "bird 24,150 size=34\nleaf 10,20 30,30\ndot 20,60 r=3\n</drawing>")
-        turns = [script, 50, "<edits>\nadd flower 20,100 r=8\n</edits>", 92]
+        # Redraw: components are listed and locked, a bird drawn as a flower is caught and only that one is redrawn
+        listed = ("<parts>\n1 bird 8,130 40,170 face=right bird\n2 plant 30,10 70,120 plant\n3 flower 6,60 26,80 flower\n</parts>")
+        good = {1: "bird 24,150 size=30", 2: "sprig 50,120 50,12 w=2 n=5 len=12 wd=5 once", 3: "flower 16,70 r=9 n=8"}
+        asked = []
 
         def draws(route):
-            turn = turns.pop(0)
-            if isinstance(turn, int):
-                marks = dict.fromkeys(["shapes", "borders", "accents", "balance", "likeness"], turn)
-                turn = json.dumps({"subject": "s", "scores": marks, "blockers": ["no flower"] if turn < 85 else [],
-                                   "summary": "ok", "issues": [], "cuts": [], "line_strength_change": 0, "lesson": "l", "changes": []})
+            body = json.loads(route.request.post_data)
+            text = "\n".join(c.get("text", "") for c in body["messages"][0]["content"])
+            if "Before anyone draws" in body["system"]:
+                answer = listed
+            elif "locked components and draw each one" in body["system"]:
+                ids = [int(line.split()[0]) for line in text.split("Draw these locked components:\n")[1].split("\n") if line]
+                asked.append(ids)
+                fixing = "What is wrong" in text
+                answer = "<drawing>\n" + "\n".join(
+                    f"#{n}\n" + ("flower 24,150 r=10 n=8" if n == 1 and not fixing else good[n]) for n in ids) + "\n</drawing>"
+            else:
+                marks = dict.fromkeys(["shapes", "borders", "accents", "balance", "likeness"], 92)
+                answer = json.dumps({"subject": "s", "summary": "ok", "scores": marks, "wrong": [], "lesson": ""})
             route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
-                          body=json.dumps({"content": [{"type": "text", "text": turn}], "usage": {}}))
+                          body=json.dumps({"content": [{"type": "text", "text": answer}], "usage": {}}))
 
         page.unroute("https://api.anthropic.com/**")
         page.route("https://api.anthropic.com/**", draws)
+        page.evaluate("""() => { const c = document.createElement('canvas'); c.width = 100; c.height = 200; const x = c.getContext('2d');
+            x.fillStyle = '#fff'; x.fillRect(0, 0, 100, 200); x.fillStyle = '#a02'; x.fillRect(46, 10, 8, 110);
+            x.fillRect(10, 135, 20, 30); x.fillRect(70, 135, 20, 30); window.testPicture = c.toDataURL().split(',')[1]; }""")
         page.check("#gate")
         page.select_option("#meth", "draw")
-        page.click("#go")
+        page.set_input_files("#file", {"name": "bird.png", "mimeType": "image/png",
+                                       "buffer": base64.b64decode(page.evaluate("window.testPicture"))})
+        page.wait_for_timeout(800)
         page.wait_for_function("!document.querySelector('#go').disabled")
-        assert not turns and "approved" in page.inner_text("#rank"), page.inner_text("#aisay")
+        assert "approved" in page.inner_text("#rank"), page.inner_text("#aisay") + page.inner_text("#iss")
+        assert asked[-1] == [1], f"redrew {asked}, expected only the bird"
+        assert page.inner_text("#cmt").startswith("3 of 3"), page.inner_text("#cmt")
         with page.expect_download() as d:
             page.click("#two")
         design = np.array(Image.open(d.value.path()))
