@@ -167,7 +167,7 @@ def main():
         with page.expect_download() as d:
             page.click("#two")
         design = np.array(Image.open(d.value.path()))
-        assert (design == design[:, ::-1]).all(), "a mirrored drawing is not symmetrical"
+        assert (design == np.roll(design[:, ::-1], 1, 1)).all(), "the halves do not meet on a centre thread"
 
         # Repeat: a ring that leaves the bottom comes in at the top, as on endless cloth
         page.evaluate("document.querySelectorAll('#cml details').forEach(d => d.open = true)")
@@ -192,6 +192,19 @@ def main():
         found = any((design[y:y + 19, x:x + 19] == square).all() for y in range(50, 75) for x in range(0, 20))
         assert len(asked) == before and found, "the artist motif was not placed as it is"
         page.check("#gate")
+
+        # Artist final: a file holding the block four times gives one clean block in three tones
+        half = np.zeros((40, 21), "uint8"); half[5:30, 3:12] = 1; half[10:20, 5:9] = 2; half[:, 20] = 1
+        block = np.zeros((40, 40), "uint8"); block[:, :21] = half; block[:, 21:] = half[:, 19:0:-1]
+        tones = np.array([[250, 253, 250], [35, 90, 35], [45, 155, 30]])
+        noisy = np.clip(tones[np.tile(block, (2, 2))] + np.random.default_rng(1).integers(-12, 13, (80, 80, 3)), 0, 255).astype("uint8")
+        page.evaluate("document.querySelector('#cutd0').open = true")
+        page.set_input_files("#cute", {"name": "final.png", "mimeType": "image/png", "buffer": png(Image.fromarray(noisy))})
+        page.wait_for_selector("#finbmp")
+        with page.expect_download() as d:
+            page.click("#finbmp")
+        clean = np.array(Image.open(d.value.path()))
+        assert clean.shape == (40, 40) and (clean == block).all(), "the clean BMP is not the artist's block"
         page.uncheck("#gate")
 
         page.click("#mS")

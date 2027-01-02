@@ -24,6 +24,10 @@ Paste your own Claude API key and drop in a reference. In Artist style, Claude c
 
 **Repeat.** The block is drawn on endless cloth: what leaves one edge comes in on the other. The page lays four blocks together, finds strokes that stop at a join and holes that open there, and rings them. Claude then adds what finishes the cloth, such as a small motif where four blocks meet. Choose Single piece for a design that does not repeat.
 
+**The artist's hand.** Plants, small flowers and birds come from the artist's library first. Leaves are long, slim and close. Open ground is filled with whole small motifs, then leaves, until about half the cloth is motif. Ribbons of a frame meet at the corner. Mirrored halves meet on a centre thread. A piece that is crowded out is moved or made a little smaller by the page at no cost.
+
+**Artist finals.** Open a finished design to save one exact block as a clean three-tone BMP, or to see it beside the software's design with every differing pixel marked.
+
 The number of leaves or petals may differ. The kind of thing may not. Haiku 5.5 is the default model and spending stops at a limit you set. **Trace and correct** is the older method.
 
 **Study the artist pairs** compares three pictures of each job: the reference, this tool's own draft and the artist's final. Claude writes general rules on white space and motifs from the differences. The rules can be read and removed, and go with every later review of that kind.
